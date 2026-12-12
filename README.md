@@ -14,6 +14,11 @@ Dengan Android SDK terpasang, dari folder `android/` jalankan:
 ```
 
 APK tersedia di `android/app/build/outputs/apk/debug/app-debug.apk`.
+Gunakan tombol **Aktifkan monitor** untuk menjalankan pemantauan latensi dengan
+notifikasi tetap saat layar aplikasi ditutup. Tekan **Hentikan monitor** untuk
+mematikannya. Android atau mode hemat baterai dapat membatasi aktivitas jaringan
+latar belakang; aplikasi yang dihentikan paksa juga tidak dapat melanjutkan
+pemantauan sampai dibuka kembali.
 
 ## Dashboard web
 
