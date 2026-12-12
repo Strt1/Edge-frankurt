@@ -14,9 +14,11 @@ Dengan Android SDK terpasang, dari folder `android/` jalankan:
 ```
 
 APK tersedia di `android/app/build/outputs/apk/debug/app-debug.apk`.
-Aplikasi hanya mengukur latensi saat tombol tes ditekan; tidak ada pemantauan
-berulang atau layanan latar belakang. Sasaran 8 ms bukan jaminan dan aplikasi
-tidak dapat mengatur latensi game atau jaringan.
+Tombol **Aktifkan mode game** meminta Android menjaga Wi-Fi dalam mode
+performa latensi rendah melalui foreground service, sehingga tetap aktif saat
+aplikasi ditutup. Mode ini hanya berdampak pada Wi-Fi, bergantung pada dukungan
+perangkat, dan dapat menambah penggunaan baterai; mode ini tidak menjamin ping
+game 8 ms. **Tes latensi** tetap merupakan pengukuran manual terpisah.
 
 ## Dashboard web
 

@@ -1,9 +1,13 @@
 package com.edgefrankfurt.monitor;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -29,6 +33,8 @@ public class MainActivity extends Activity {
     private static final int PANEL = Color.rgb(16, 23, 32);
     private static final int MUTED = Color.rgb(139, 153, 165);
     private static final int SAMPLE_LIMIT = 30;
+    private static final String GAME_MODE_PREFERENCES = "game_mode";
+    private static final String KEY_GAME_MODE_ENABLED = "enabled";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final List<Integer> samples = new ArrayList<>();
@@ -40,7 +46,10 @@ public class MainActivity extends Activity {
     private TextView maxText;
     private TextView jitterText;
     private TextView failuresText;
+    private TextView gameModeText;
+    private Button gameModeButton;
     private Button testButton;
+    private boolean gameModeEnabled;
     private boolean requestRunning;
 
     @Override
@@ -50,6 +59,9 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(BACKGROUND);
         getWindow().getDecorView().setSystemUiVisibility(0);
         buildScreen();
+        gameModeEnabled = preferences().getBoolean(KEY_GAME_MODE_ENABLED, false);
+        updateGameModeUi();
+        if (gameModeEnabled) startGameModeService();
     }
 
     private void buildScreen() {
@@ -66,12 +78,12 @@ public class MainActivity extends Activity {
         page.addView(brand);
         page.addView(space(30));
 
-        page.addView(text("NETWORK TEST", 10, GREEN, true));
-        TextView title = text("Ping ke edge\nFrankfurt", 31, Color.WHITE, true);
+        page.addView(text("GAME NETWORK MODE", 10, GREEN, true));
+        TextView title = text("Mode latensi\nWi-Fi", 31, Color.WHITE, true);
         title.setLineSpacing(dp(2), 1f);
         page.addView(title);
         page.addView(space(8));
-        page.addView(text("Ukur waktu respons dari jaringan perangkat Anda.", 13, MUTED, false));
+        page.addView(text("Aktifkan optimasi Wi-Fi bawaan Android untuk bermain.", 13, MUTED, false));
         page.addView(space(22));
 
         LinearLayout mainCard = card();
@@ -132,16 +144,24 @@ public class MainActivity extends Activity {
         buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setPadding(0, dp(16), 0, 0);
         page.addView(buttons);
-        testButton = button("Tes sekarang", true);
-        buttons.addView(testButton, matchWrap());
+        gameModeButton = button("Aktifkan mode game", true);
+        buttons.addView(gameModeButton, matchWrap());
+        gameModeText = text("Mode Wi-Fi rendah latensi aktif saat bermain.", 11, MUTED, false);
+        gameModeText.setPadding(0, dp(8), 0, 0);
+        buttons.addView(gameModeText);
+        LinearLayout.LayoutParams testParams = matchWrap();
+        testParams.topMargin = dp(10);
+        testButton = button("Tes latensi", false);
+        buttons.addView(testButton, testParams);
+        gameModeButton.setOnClickListener(view -> toggleGameMode());
         testButton.setOnClickListener(view -> runProbe());
 
         page.addView(space(18));
-        TextView note = text("8 ms adalah sasaran, bukan jaminan. Aplikasi mengukur HTTP RTT ke Cloudflare; edge terdekat belum tentu berada di Frankfurt. Lokasi ditampilkan dari POP aktual.", 11, MUTED, false);
+        TextView note = text("Mode ini menjaga Wi-Fi pada performa latensi rendah saat aktif. Hanya berdampak pada Wi-Fi dan dukungan perangkat; tidak menjamin ping game 8 ms. Dapat meningkatkan penggunaan baterai.", 11, MUTED, false);
         note.setLineSpacing(dp(3), 1f);
         page.addView(note);
         page.addView(space(18));
-        TextView footer = text("EDGE / FRANKFURT  ·  BROWSER-FREE NATIVE PROBE", 9, Color.rgb(83, 97, 109), true);
+        TextView footer = text("EDGE / FRANKFURT  ·  ANDROID WI-FI GAME MODE", 9, Color.rgb(83, 97, 109), true);
         page.addView(footer);
         setContentView(scroll);
     }
@@ -249,6 +269,55 @@ public class MainActivity extends Activity {
             jitterText.setText(values.size() < 2 ? "-- ms" : String.format(Locale.US, "%.1f ms", deltaSum / (double) (values.size() - 1)));
         }
         failuresText.setText(String.format(Locale.US, "%d%%", samples.isEmpty() ? 0 : Math.round(failures * 100f / samples.size())));
+    }
+
+    private void toggleGameMode() {
+        if (gameModeEnabled) {
+            gameModeEnabled = false;
+            preferences().edit().putBoolean(KEY_GAME_MODE_ENABLED, false).apply();
+            stopService(new Intent(this, GameModeService.class).setAction(GameModeService.ACTION_STOP));
+            updateGameModeUi();
+            gameModeText.setText("Mode game dinonaktifkan.");
+            return;
+        }
+
+        WifiManager wifiManager = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wifiManager == null || !wifiManager.isWifiEnabled()) {
+            gameModeText.setText("Aktifkan Wi-Fi terlebih dahulu.");
+            return;
+        }
+
+        gameModeEnabled = true;
+        preferences().edit().putBoolean(KEY_GAME_MODE_ENABLED, true).apply();
+        updateGameModeUi();
+        startGameModeService();
+    }
+
+    private void startGameModeService() {
+        Intent intent = new Intent(this, GameModeService.class).setAction(GameModeService.ACTION_START);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        } catch (RuntimeException exception) {
+            gameModeEnabled = false;
+            preferences().edit().putBoolean(KEY_GAME_MODE_ENABLED, false).apply();
+            updateGameModeUi();
+            gameModeText.setText("Mode game gagal diaktifkan: " + exception.getMessage());
+        }
+    }
+
+    private SharedPreferences preferences() {
+        return getSharedPreferences(GAME_MODE_PREFERENCES, MODE_PRIVATE);
+    }
+
+    private void updateGameModeUi() {
+        gameModeButton.setText(gameModeEnabled ? "Nonaktifkan mode game" : "Aktifkan mode game");
+        gameModeText.setText(gameModeEnabled
+                ? "Mode game aktif; tetap berjalan saat aplikasi ditutup."
+                : "Mode game nonaktif.");
     }
 
     private LinearLayout card() {
