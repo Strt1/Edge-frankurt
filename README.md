@@ -1,16 +1,24 @@
 # Edge Frankfurt
 
-Dashboard ringan untuk mengukur waktu respons HTTP dari browser ke endpoint edge.
-Target 8 ms ditampilkan sebagai sasaran visual, bukan jaminan: hasil bergantung pada
-lokasi, perangkat, koneksi, dan rute jaringan. Pengukuran ini bukan ICMP `ping`.
+Dashboard web dan aplikasi Android untuk mengukur HTTP round-trip time (RTT) ke
+Cloudflare edge. Aplikasi menampilkan kode POP aktual, misalnya `FRA` jika jaringan
+Anda dirutekan ke Frankfurt. Target 8 ms adalah sasaran, bukan jaminan; hasil
+bergantung pada lokasi, koneksi, dan rute jaringan. Pengukuran ini bukan ICMP ping.
 
-## Menjalankan
+## Android debug APK
 
-Tidak perlu memasang dependensi. Dari folder proyek, jalankan:
+Dengan Android SDK terpasang, dari folder `android/` jalankan:
+
+```sh
+./gradlew assembleDebug
+```
+
+APK tersedia di `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Dashboard web
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Buka <http://localhost:8000>. Gunakan endpoint HTTPS yang Anda percaya dan boleh
-Anda ukur. Browser melakukan satu permintaan setiap dua detik saat pemantauan aktif.
+Buka <http://localhost:8000>.
