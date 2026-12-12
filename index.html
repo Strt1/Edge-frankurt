@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#090d13">
+    <meta name="description" content="Dashboard pengukuran waktu respons jaringan Edge Frankfurt.">
+    <title>Edge Frankfurt — Network Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Edge Frankfurt home">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>edge<span class="brand-light">/</span>frankfurt</span>
+        </a>
+        <div class="topbar-meta">
+          <span class="region"><span class="region-dot"></span>EUROPE · FRANKFURT</span>
+          <span class="divider"></span>
+          <span class="utc" id="clock">--:--:-- UTC</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span>EDGE NETWORK MONITOR</p>
+            <h1>Jaringan, <span>terukur.</span></h1>
+            <p class="intro-copy">Pantau waktu respons endpoint dari browser Anda secara langsung.</p>
+          </div>
+          <div class="live-pill" id="livePill" data-state="idle">
+            <span class="live-dot"></span><span id="liveLabel">SIAP DIUJI</span>
+          </div>
+        </section>
+
+        <section class="dashboard" aria-label="Dashboard pengukuran jaringan">
+          <article class="latency-card panel">
+            <div class="card-topline">
+              <div>
+                <p class="card-label">LATENSI SAAT INI</p>
+                <p class="target-name"><span class="target-icon" aria-hidden="true">⌁</span> Frankfurt edge endpoint</p>
+              </div>
+              <span class="target-badge"><span></span> HTTP RTT</span>
+            </div>
+            <div class="latency-readout" aria-live="polite">
+              <span class="latency-value" id="latencyValue">--</span>
+              <span class="latency-unit">ms</span>
+            </div>
+            <div class="latency-footer">
+              <span id="latencyMessage">Jalankan tes untuk melihat latensi</span>
+              <span class="goal">SASARAN <b>8 ms</b></span>
+            </div>
+            <div class="meter" aria-hidden="true"><span id="meterFill"></span><i></i></div>
+          </article>
+
+          <article class="stats-card panel">
+            <div class="card-topline">
+              <div>
+                <p class="card-label">RINGKASAN SESI</p>
+                <p class="stats-caption">Statistik pengukuran</p>
+              </div>
+              <span class="stats-icon" aria-hidden="true">⌗</span>
+            </div>
+            <div class="stats-grid">
+              <div class="stat"><span>TERENDAH</span><strong id="minValue">--<small> ms</small></strong></div>
+              <div class="stat"><span>TERTINGGI</span><strong id="maxValue">--<small> ms</small></strong></div>
+              <div class="stat"><span>JITTER</span><strong id="jitterValue">--<small> ms</small></strong></div>
+              <div class="stat"><span>KEHILANGAN</span><strong id="lossValue">0<small>%</small></strong></div>
+            </div>
+          </article>
+
+          <article class="chart-card panel">
+            <div class="chart-heading">
+              <div>
+                <p class="card-label">RIWAYAT LATENSI</p>
+                <p class="chart-caption">30 pengukuran terakhir <span>·</span> interval 2 detik</p>
+              </div>
+              <div class="chart-legend"><span></span> RTT <i></i> Sasaran 8 ms</div>
+            </div>
+            <div class="chart-wrap">
+              <div class="chart-y-labels" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
+              <canvas id="latencyChart" role="img" aria-label="Grafik riwayat waktu respons HTTP"></canvas>
+            </div>
+            <div class="chart-x-labels"><span>TERLAMA</span><span>TERBARU</span></div>
+          </article>
+
+          <article class="controls-card panel">
+            <div class="controls-heading">
+              <div>
+                <p class="card-label">KONFIGURASI TES</p>
+                <p class="stats-caption">Pilih endpoint HTTPS untuk diuji</p>
+              </div>
+              <span class="lock-icon" aria-label="HTTPS aman">⌑</span>
+            </div>
+            <label class="input-label" for="endpointInput">ENDPOINT</label>
+            <div class="endpoint-control">
+              <span class="https-prefix">https://</span>
+              <input id="endpointInput" type="url" spellcheck="false" autocomplete="url" aria-describedby="endpointHelp">
+            </div>
+            <p class="input-help" id="endpointHelp">Hanya endpoint HTTPS. Tes memakai permintaan HTTP dari browser.</p>
+            <div class="button-row">
+              <button class="button button-primary" id="testButton" type="button">
+                <span class="button-icon" aria-hidden="true">↗</span> Tes sekarang
+              </button>
+              <button class="button button-secondary" id="monitorButton" type="button">
+                <span class="button-icon" aria-hidden="true">▶</span> Mulai monitor
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <aside class="notice">
+          <span class="notice-icon" aria-hidden="true">i</span>
+          <p><strong>Catatan pengukuran</strong> — Angka di sini adalah waktu pulang-pergi permintaan HTTP, bukan ICMP ping. Sasaran 8 ms bukan jaminan; latensi aktual dipengaruhi jarak dan kondisi jaringan Anda.</p>
+        </aside>
+      </main>
+      <footer><span>EDGE / FRANKFURT</span><span>NETWORK INTELLIGENCE <i></i> BROWSER-BASED</span></footer>
+    </div>
+  </body>
+</html>
