@@ -1,6 +1,5 @@
 const DEFAULT_ENDPOINT = "https://www.cloudflare.com/cdn-cgi/trace";
 const HISTORY_LIMIT = 30;
-const POLL_INTERVAL = 2000;
 const TIMEOUT_MS = 5000;
 
 const elements = {
@@ -16,14 +15,11 @@ const elements = {
   lossValue: document.querySelector("#lossValue"),
   endpointInput: document.querySelector("#endpointInput"),
   testButton: document.querySelector("#testButton"),
-  monitorButton: document.querySelector("#monitorButton"),
   chart: document.querySelector("#latencyChart"),
 };
 
 const samples = [];
-let monitoring = false;
 let requestInProgress = false;
-let timerId;
 
 elements.endpointInput.value = DEFAULT_ENDPOINT;
 
@@ -174,35 +170,20 @@ async function runTest() {
     elements.latencyValue.textContent = latency;
     elements.latencyMessage.textContent = latency <= 8 ? "Memenuhi sasaran 8 ms" : "Di atas sasaran 8 ms";
     elements.meterFill.style.width = `${Math.min(100, (latency / 100) * 100)}%`;
-    setStatus(monitoring ? "running" : "idle", monitoring ? "MONITOR AKTIF" : "TES SELESAI");
+    setStatus("idle", "TES SELESAI");
   } catch (error) {
     recordSample(null);
     elements.latencyValue.textContent = "--";
     elements.latencyMessage.textContent = error.name === "AbortError" ? "Waktu permintaan habis" : error.message;
     elements.meterFill.style.width = "0";
-    setStatus(monitoring ? "running" : "error", monitoring ? "MONITOR AKTIF" : "TES GAGAL");
+    setStatus("error", "TES GAGAL");
   } finally {
     requestInProgress = false;
     elements.testButton.disabled = false;
   }
 }
 
-function toggleMonitoring() {
-  monitoring = !monitoring;
-  if (monitoring) {
-    elements.monitorButton.innerHTML = '<span class="button-icon" aria-hidden="true">Ⅱ</span> Hentikan monitor';
-    setStatus("running", "MONITOR AKTIF");
-    runTest();
-    timerId = window.setInterval(runTest, POLL_INTERVAL);
-  } else {
-    window.clearInterval(timerId);
-    elements.monitorButton.innerHTML = '<span class="button-icon" aria-hidden="true">▶</span> Mulai monitor';
-    setStatus("idle", "MONITOR DIHENTIKAN");
-  }
-}
-
 elements.testButton.addEventListener("click", runTest);
-elements.monitorButton.addEventListener("click", toggleMonitoring);
 window.addEventListener("resize", drawChart);
 updateClock();
 window.setInterval(updateClock, 1000);

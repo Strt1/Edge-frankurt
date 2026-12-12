@@ -1,12 +1,6 @@
 package com.edgefrankfurt.monitor;
 
 import android.app.Activity;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.SharedPreferences;
-import android.os.Build;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -47,16 +41,7 @@ public class MainActivity extends Activity {
     private TextView jitterText;
     private TextView failuresText;
     private Button testButton;
-    private Button monitorButton;
-    private boolean receiverRegistered;
-    private boolean monitoring;
     private boolean requestRunning;
-    private final BroadcastReceiver monitorReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            refreshMonitorState();
-        }
-    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,9 +50,6 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(BACKGROUND);
         getWindow().getDecorView().setSystemUiVisibility(0);
         buildScreen();
-        monitoring = preferences().getBoolean(PingMonitorService.KEY_MONITORING, false);
-        updateMonitorButton();
-        if (monitoring) startMonitorService();
     }
 
     private void buildScreen() {
@@ -84,7 +66,7 @@ public class MainActivity extends Activity {
         page.addView(brand);
         page.addView(space(30));
 
-        page.addView(text("NETWORK MONITOR", 10, GREEN, true));
+        page.addView(text("NETWORK TEST", 10, GREEN, true));
         TextView title = text("Ping ke edge\nFrankfurt", 31, Color.WHITE, true);
         title.setLineSpacing(dp(2), 1f);
         page.addView(title);
@@ -152,12 +134,7 @@ public class MainActivity extends Activity {
         page.addView(buttons);
         testButton = button("Tes sekarang", true);
         buttons.addView(testButton, matchWrap());
-        LinearLayout.LayoutParams monitorParams = matchWrap();
-        monitorParams.topMargin = dp(9);
-        monitorButton = button("Mulai monitor", false);
-        buttons.addView(monitorButton, monitorParams);
         testButton.setOnClickListener(view -> runProbe());
-        monitorButton.setOnClickListener(view -> toggleMonitor());
 
         page.addView(space(18));
         TextView note = text("8 ms adalah sasaran, bukan jaminan. Aplikasi mengukur HTTP RTT ke Cloudflare; edge terdekat belum tentu berada di Frankfurt. Lokasi ditampilkan dari POP aktual.", 11, MUTED, false);
@@ -235,14 +212,14 @@ public class MainActivity extends Activity {
                     if (samples.size() == SAMPLE_LIMIT) samples.remove(0);
                     samples.add(result);
                     latencyText.setText(String.valueOf(result));
-                    statusText.setText(monitoring ? "MONITOR AKTIF" : "TES SELESAI");
+                    statusText.setText("TES SELESAI");
                     popText.setText(popCode == null || popCode.isEmpty() ? "POP tidak tersedia" : "POP " + popCode);
                     detailText.setText(result <= 8 ? "Memenuhi sasaran 8 ms." : "Di atas sasaran 8 ms.");
                     updateStats();
                 } else {
                     if (samples.size() == SAMPLE_LIMIT) samples.remove(0);
                     samples.add(null);
-                    statusText.setText(monitoring ? "MONITOR AKTIF" : "TES GAGAL");
+                    statusText.setText("TES GAGAL");
                     detailText.setText(errorMessage == null ? "Tes gagal." : errorMessage);
                     updateStats();
                 }
@@ -272,110 +249,6 @@ public class MainActivity extends Activity {
             jitterText.setText(values.size() < 2 ? "-- ms" : String.format(Locale.US, "%.1f ms", deltaSum / (double) (values.size() - 1)));
         }
         failuresText.setText(String.format(Locale.US, "%d%%", samples.isEmpty() ? 0 : Math.round(failures * 100f / samples.size())));
-    }
-
-    private void toggleMonitor() {
-        if (monitoring) {
-            monitoring = false;
-            preferences().edit().putBoolean(PingMonitorService.KEY_MONITORING, false).apply();
-            stopService(new Intent(this, PingMonitorService.class));
-            updateMonitorButton();
-            statusText.setText("MONITOR DIHENTIKAN");
-            detailText.setText("Pemantauan latensi telah dihentikan.");
-            return;
-        }
-
-        monitoring = true;
-        preferences().edit().putBoolean(PingMonitorService.KEY_MONITORING, true).apply();
-        updateMonitorButton();
-        statusText.setText("MONITOR AKTIF");
-        detailText.setText("Pemantauan berjalan di latar belakang.");
-        startMonitorService();
-    }
-
-    private void startMonitorService() {
-        Intent intent = new Intent(this, PingMonitorService.class)
-                .setAction(PingMonitorService.ACTION_START);
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent);
-            } else {
-                startService(intent);
-            }
-        } catch (RuntimeException exception) {
-            monitoring = false;
-            preferences().edit().putBoolean(PingMonitorService.KEY_MONITORING, false).apply();
-            updateMonitorButton();
-            statusText.setText("MONITOR GAGAL");
-            detailText.setText("Layanan latar belakang tidak dapat dimulai: " + exception.getMessage());
-        }
-    }
-
-    private SharedPreferences preferences() {
-        return getSharedPreferences(PingMonitorService.PREFERENCES, MODE_PRIVATE);
-    }
-
-    private void updateMonitorButton() {
-        monitorButton.setText(monitoring ? "Hentikan monitor" : "Aktifkan monitor");
-    }
-
-    private void refreshMonitorState() {
-        SharedPreferences prefs = preferences();
-        monitoring = prefs.getBoolean(PingMonitorService.KEY_MONITORING, false);
-        updateMonitorButton();
-
-        samples.clear();
-        String savedSamples = prefs.getString(PingMonitorService.KEY_SAMPLES, "");
-        if (savedSamples != null && !savedSamples.isEmpty()) {
-            for (String savedSample : savedSamples.split(",")) {
-                try {
-                    int sample = Integer.parseInt(savedSample);
-                    samples.add(sample < 0 ? null : sample);
-                } catch (NumberFormatException ignored) {
-                    // Skip malformed persisted samples and keep rendering the remaining history.
-                }
-            }
-        }
-        while (samples.size() > SAMPLE_LIMIT) samples.remove(0);
-
-        int latency = prefs.getInt(PingMonitorService.KEY_LAST_LATENCY, -1);
-        String pop = prefs.getString(PingMonitorService.KEY_LAST_POP, "");
-        String error = prefs.getString(PingMonitorService.KEY_LAST_ERROR, "");
-        if (latency >= 0) {
-            latencyText.setText(String.valueOf(latency));
-            popText.setText(pop == null || pop.isEmpty() ? "POP tidak tersedia" : "POP " + pop);
-            detailText.setText(latency <= 8 ? "Memenuhi sasaran 8 ms." : "Di atas sasaran 8 ms.");
-            statusText.setText(monitoring ? "MONITOR AKTIF" : "TES SELESAI");
-        } else if (error != null && !error.isEmpty()) {
-            detailText.setText(error);
-            statusText.setText(monitoring ? "MONITOR AKTIF" : "TES GAGAL");
-        } else if (monitoring) {
-            statusText.setText("MONITOR AKTIF");
-            detailText.setText("Pemantauan berjalan di latar belakang.");
-        }
-        updateStats();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        IntentFilter filter = new IntentFilter(PingMonitorService.ACTION_RESULT);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(monitorReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(monitorReceiver, filter);
-        }
-        receiverRegistered = true;
-        refreshMonitorState();
-    }
-
-    @Override
-    protected void onPause() {
-        if (receiverRegistered) {
-            unregisterReceiver(monitorReceiver);
-            receiverRegistered = false;
-        }
-        super.onPause();
     }
 
     private LinearLayout card() {
